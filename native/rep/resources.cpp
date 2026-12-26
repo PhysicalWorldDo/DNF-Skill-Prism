@@ -7,6 +7,7 @@
 
 namespace rep {
 namespace {
+struct PaletteIndexError : Error { using Error::Error; };
 bool isOodle(std::span<const uint8_t> payload){
     return payload.size()>=2&&(payload[0]==0x8c||payload[0]==0xcc);
 }
@@ -165,6 +166,9 @@ std::shared_ptr<Pixels> Img::atlas(int index) {
 }
 std::shared_ptr<Frame> Img::frameInner(int index,int palette,std::unordered_set<int>& visiting) {
     if(index<0||size_t(index)>=records_.size())throw std::out_of_range("IMG frame out of range");
+    // CN 148C38C10 / 148C38CC0 load one palette for v4/v5;
+    // the filename selector is only meaningful for the v6 palette table.
+    if(version==4||version==5)palette=0;
     uint64_t key=(uint64_t(uint32_t(index))<<32)|uint32_t(palette);if(auto it=frames_.find(key);it!=frames_.end())return it->second;
     if(!visiting.insert(index).second)throw Error("linked IMG frame cycle");
     const auto& a=records_[index];if(a[0]==17)return frames_[key]=frameInner(a[1],palette,visiting);
@@ -180,7 +184,7 @@ std::shared_ptr<Frame> Img::frameInner(int index,int palette,std::unordered_set<
         std::span<const uint8_t> payload=std::span(data_).subspan(offsets_[index],a[4]);
         const Bytes* p=nullptr;
         if(a[1]==6&&a[0]==14&&std::any_of(palettes_.begin(),palettes_.end(),[](const auto& b){return !b.empty();})) {
-            if(palette<0||size_t(palette)>=palettes_.size())throw Error("IMG palette index out of range");p=&palettes_[palette];if(p->empty())throw Error("empty IMG palette");}
+            if(palette<0||size_t(palette)>=palettes_.size())throw PaletteIndexError("IMG palette index out of range");p=&palettes_[palette];if(p->empty())throw Error("empty IMG palette");}
         Bytes decoded;
         if(a[1]==6){
             if(isOodle(payload)){
@@ -359,7 +363,15 @@ std::shared_ptr<Img> Assets::preload(std::string logical) {
     }
 }
 std::shared_ptr<Frame> Assets::frame(std::string logical,int index,int palette,bool fallback) {
-    if(logical.empty())return {};auto name=normalize(logical);notifyFrame(name,index);auto decoded=decodeFrame(name,index,palette);
+    if(logical.empty())return {};auto name=normalize(logical);notifyFrame(name,index);
+    std::shared_ptr<Frame> decoded;
+    try{decoded=decodeFrame(name,index,palette);}
+    catch(const PaletteIndexError&){
+        // A missing numbered variant can refer to a palette the installed
+        // base IMG lacks. Only the playback fallback may substitute a frame.
+        const auto alias=paletteImagePath(name);
+        if(!fallback||palette!=0||!alias||resolve(name)||!resolve(alias->first)||!resolve("interface/base.img"))throw;
+    }
     if(decoded){decodedFrames++;auto frame=std::make_shared<Frame>(*decoded);frame->actualPath=normalize(logical);frame->actualFrame=index;return transform_?transform_(frame->actualPath,index,palette,frame):frame;}
     if(!fallback)throw Error("missing resource/frame: "+logical);
     fallbacks++;auto base=preload("interface/base.img");if(!base)throw Error("native missing-resource fallback absent");auto frame=base->frame(91);frame->actualPath=normalize("interface/base.img");frame->actualFrame=91;notifyFrame(frame->actualPath,91);return frame;

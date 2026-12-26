@@ -1,5 +1,7 @@
 #include "prism_core.hpp"
 #include "dnflib.h"
+#include <algorithm>
+#include <fstream>
 #include <iostream>
 #include <chrono>
 #include <stdexcept>
@@ -165,7 +167,51 @@ static void bc7AtlasTests(){
     }
 }
 
+void replaySelectionTests(){
+    namespace fs=std::filesystem;
+    const auto folder=fs::temp_directory_path()/("prism_catalog_"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    if(!fs::create_directory(folder))throw std::runtime_error("Cannot create catalog fixture");
+    const auto root=folder/"SkillReplay";
+    const auto names=folder/"names.json";
+    std::ofstream(names)<<R"json({"entries":[
+        {"relativePath":"ATFighter/RandomKick_VP2.rep","job":"ATFighter","jobZh":"格斗家(男)","zh":"瞬影连环踢","vpName":"蓄力强踢"},
+        {"relativePath":"Fighter/RandomKick_VP2.rep","job":"Fighter","jobZh":"格斗家(女)","zh":"纷影连环踢","vpName":"闪光连环踢"}
+    ]})json";
+    for(const auto* path:{"Fighter/RandomKick_VP2.rep","Fighter/RandomKick_VP2_CN.rep","Fighter/RandomKick_VP1.rep",
+                         "ATFighter/RandomKick_VP2.rep","ATFighter/RandomKick_VP2_cn.REP","ATFighter/RandomKick_VP1_CN.rep",
+                         "Fighter/NewSkill.rep","ATFighter/NewSkill_CN.rep","Unknown/NewSkill_CN.rep"}){
+        fs::create_directories((root/path).parent_path());
+        std::ofstream(root/path)<<"fixture";
+    }
+    rep::ui::Catalog catalog(names);
+    catalog.scan(root);
+    prism::Skill skill;skill.family="格斗家(女)";skill.english="randomkick_vp2";skill.type="vp2";
+    auto chosen=prism::matchReplays(skill,catalog.items());
+    check(chosen.size()==1&&chosen[0].relativePath=="Fighter/RandomKick_VP2_CN.rep"&&chosen[0].vpName=="闪光连环踢",
+          "CN variant keeps its own path and inherits the same class and VP metadata");
+    skill.family="格斗家(男)";
+    auto reversed=catalog.items();std::reverse(reversed.begin(),reversed.end());
+    chosen=prism::matchReplays(skill,reversed);
+    check(chosen.size()==1&&chosen[0].relativePath=="ATFighter/RandomKick_VP2_cn.REP",
+          "CN preference is case insensitive and independent of scan order");
+    skill.family="格斗家(女)";skill.english="RandomKick";skill.type="vp1";
+    chosen=prism::matchReplays(skill,catalog.items());
+    check(chosen.size()==1&&chosen[0].relativePath=="Fighter/RandomKick_VP1.rep",
+          "ordinary VP fallback ignores another class's CN and other VP numbers");
+    skill.type="原版";
+    check(prism::matchReplays(skill,catalog.items()).empty(),"a base skill never selects a CN VP");
+    skill.english="NewSkill";
+    chosen=prism::matchReplays(skill,catalog.items());
+    check(chosen.size()==1&&chosen[0].relativePath=="Fighter/NewSkill.rep",
+          "unlisted base skills use their job directory and ignore foreign CN files");
+    skill.family="格斗家(男)";
+    chosen=prism::matchReplays(skill,catalog.items());
+    check(chosen.size()==1&&chosen[0].relativePath=="ATFighter/NewSkill_CN.rep",
+          "an unlisted CN base replay can be selected without its ordinary file");
+    fs::remove_all(folder);
+}
 int main(){
+    replaySelectionTests();
     bc7AtlasTests();
     {
         const rep::Bytes pixels{80,140,210,128,0,0,0,0,255,255,255,230,10,30,60,255};

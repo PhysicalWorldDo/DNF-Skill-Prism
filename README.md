@@ -2,11 +2,15 @@
 
 作者：**物理世界的欺骗** · [哔哩哔哩](https://space.bilibili.com/492488982)
 
-[下载 Windows 成品](https://github.com/PhysicalWorldDo/DNF-Skill-Prism/releases/latest) · [版本 1.2.0](https://github.com/PhysicalWorldDo/DNF-Skill-Prism/releases/tag/v1.2.0)
+[下载 Windows 成品](https://github.com/PhysicalWorldDo/DNF-Skill-Prism/releases/latest) · [版本 1.2.1](https://github.com/PhysicalWorldDo/DNF-Skill-Prism/releases/tag/v1.2.1)
 
 ## 成品
 
 技能原始效果与染色效果按同一条 REP 时间线同步预览。支持颜色、渐变与叠加调整，106 套内置配色、自定义配色永久保存、跨技能复用、方案保存与 NPK 补丁导出。
+
+1.2.1 同步国服 12 月 24 日的技能与图标，新增 15 个技能，补齐魔枪士四个转职的后跳。支持按 VP 技能名或录像文件名搜索。预览和批量处理均优先使用同职业、同版本的 `_CN.rep`，缺少时使用对应普通录像。部分技能没有独立录像。
+
+本版改进了 REP 1.9 文本、旧版录像指令和调色板别名的兼容性。部分录像仍会显示“REP 有限兼容模式”。
 
 1.2.0 支持 BC7、BC7Prep 和 Oodle 贴图解码，适用于 REP 预览、素材缩略图和 NPK 补丁导出。Oodle 使用所选客户端目录下的 `oo2core_9_win64.dll`。
 
@@ -18,7 +22,7 @@
 
 支持“全选本职业 / 取消全选”切换，不受搜索和筛选影响；可逐项调整批量范围。播放速度支持 0.25–4 倍，便于查看技能细节。
 
-下载 Release 中的 `DNFSkillPrism-v1.2.0-win-x64.zip`，完整解压后运行 `dnf_skill_prism.exe`。要求 Windows 10/11 x64、Microsoft Edge WebView2 Runtime，以及自行准备的游戏客户端。不要只复制 EXE，`resources` 是运行依赖。
+下载 Release 中的 `DNFSkillPrism-v1.2.1-win-x64.zip`，完整解压后运行 `dnf_skill_prism.exe`。要求 Windows 10/11 x64、Microsoft Edge WebView2 Runtime，以及自行准备的游戏客户端。请保留 EXE 旁的 `resources` 文件夹。
 
 原始客户端只读。共享素材修改会影响所有使用它的技能。多调色板 IMG 支持染色与补丁导出，保留调色板编号、帧链接和偏移。空间特效结果超出 V6 的 256 组索引颜色时会提示调整参数，不做有损替换。
 

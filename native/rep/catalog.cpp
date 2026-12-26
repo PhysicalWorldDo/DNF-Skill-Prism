@@ -66,6 +66,12 @@ void Catalog::scan(const std::filesystem::path& replayRoot){
     items_.clear();matched_=0;std::error_code error;
     if(!std::filesystem::is_directory(replayRoot,error))return;
     const bool skillRoot=key(utf8(replayRoot.filename().wstring()))=="skillreplay";
+    // A new replay may not have a name-map row. Its directory still identifies
+    // the class, including when two classes share the same English skill name.
+    std::map<std::string,std::string> families;
+    for(const auto& [path,entry]:names_){
+        if(!entry.jobZh.empty())families.try_emplace(path.substr(0,path.find('/')),entry.jobZh);
+    }
     for(std::filesystem::recursive_directory_iterator it(replayRoot,std::filesystem::directory_options::skip_permission_denied,error),end;it!=end;it.increment(error)){
         if(error){error.clear();continue;}if(!it->is_regular_file(error)||key(utf8(it->path().extension().wstring()))!=".rep")continue;
         auto relativePath=it->path().lexically_relative(replayRoot);
@@ -74,9 +80,18 @@ void Catalog::scan(const std::filesystem::path& replayRoot){
         std::string skillKey;
         if(skillRoot)skillKey=relative;
         else if(!directories.empty()&&key(directories.front())=="skillreplay")skillKey=relative.substr(directories.front().size()+1);
-        auto found=names_.find(key(skillKey));
+        auto lookup=key(skillKey);
+        auto found=names_.find(lookup);
+        constexpr std::string_view cnSuffix="_cn.rep";
+        if(found==names_.end()&&lookup.ends_with(cnSuffix)){
+            found=names_.find(lookup.substr(0,lookup.size()-cnSuffix.size())+".rep");
+        }
         if(found!=names_.end()){item=found->second;if(!item.zh.empty())++matched_;}
         else {if(!directories.empty())item.job=directories[!skillRoot&&key(directories.front())=="skillreplay"&&directories.size()>1?1:0];item.english=utf8(it->path().stem().wstring());item.displayEn=item.english;item.displayZh=utf8(it->path().filename().wstring());item.aliases={item.displayZh,item.english,item.job};}
+        if(item.jobZh.empty()&&!skillKey.empty()){
+            auto family=families.find(key(item.job));
+            if(family!=families.end())item.jobZh=family->second;
+        }
         item.relativePath=std::move(relative);item.directories=std::move(directories);item.path=it->path();items_.push_back(std::move(item));
     }
     std::sort(items_.begin(),items_.end(),[](const auto& a,const auto& b){return key(a.relativePath)<key(b.relativePath);});
